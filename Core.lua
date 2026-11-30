@@ -237,7 +237,18 @@ function ns.Debug()
     Out(("instructor: %d hechizos guardados."):format(count))
     if ns.db.trainerRaw then Out("primer hechizo leído (crudo): " .. ns.db.trainerRaw) end
     if ns.Nav and ns.Nav.MapReport then Out("ruta en el mapa: " .. ns.Nav.MapReport()) end
+    local adviceLines
+    if ns.Advice and ns.Advice.DebugLines then
+        local ok, lines, summary = pcall(ns.Advice.DebugLines)
+        if ok then
+            Out("consejo de misiones: " .. summary)
+            adviceLines = lines
+        else
+            Out("consejo de misiones: error " .. tostring(lines))
+        end
+    end
     -- Detalle que no se escribe en el chat (no cabría): solo se guarda.
+    for _, line in ipairs(adviceLines or {}) do saved[#saved + 1] = line end
     if ns.Bags and ns.Bags.DebugLines then
         for _, line in ipairs(ns.Bags.DebugLines()) do saved[#saved + 1] = line end
     end

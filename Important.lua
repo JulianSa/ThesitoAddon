@@ -7,6 +7,8 @@
 --  · Recompensas que mejoran lo que llevas puesto.
 -- Datos: QuestieDB. Sus objetos dicen qué misiones los dan; recorremos todos
 -- una vez (poco a poco, sin congelar el juego) para saber qué da cada misión.
+-- En el mismo recorrido se apunta qué misiones abre cada una (las cadenas al
+-- revés), para que QuestAdvice.lua sepa si una cadena acaba dando algo.
 
 local _, ns = ...
 local I = {}
@@ -26,6 +28,7 @@ local progress = 0
 local rewardsByQuest = {}  -- questID -> { itemID, ... }
 local bagItems = {}        -- itemID -> true (bolsas que son recompensa)
 local classQuests = {}     -- misiones de tu clase
+local followers = {}       -- questID -> { misiones que se abren al hacerla }
 local pending = false      -- hay objetos esperando a cargar
 local slotsCache = {}      -- itemID -> casillas de la bolsa
 
@@ -91,12 +94,28 @@ function I.Start()
             end
         end
         local quests = db.Quest.GetAllIds()
+        local function AddFollower(from, to)
+            if type(from) ~= "number" or type(to) ~= "number" or from == to then return end
+            local list = followers[from]
+            if not list then
+                list = {}
+                followers[from] = list
+            end
+            list[#list + 1] = to
+        end
         for i, q in ipairs(quests) do
             local classes = db.Quest.Get(q, "requiredClasses")
             if type(classes) == "number" and classes > 0 and band(classes, me.classBit) ~= 0 and BitCount(classes) <= 2 then
                 classQuests[#classQuests + 1] = q
             end
-            if i % 800 == 0 then
+            -- Cadenas al revés: qué misiones se abren al hacer cada una.
+            for _, key in ipairs({ "preQuestSingle", "preQuestGroup" }) do
+                local pre = db.Quest.Get(q, key)
+                for _, p in ipairs(type(pre) == "table" and pre or {}) do AddFollower(p, q) end
+            end
+            local nextQuest = db.Quest.Get(q, "nextQuestInChain")
+            if type(nextQuest) == "number" and nextQuest > 0 then AddFollower(q, nextQuest) end
+            if i % 600 == 0 then
                 progress = 0.8 + i / #quests * 0.2
                 coroutine.yield()
             end
@@ -315,9 +334,18 @@ function I.RewardsOf(q)
 end
 
 -- ¿Puede tu personaje hacer esta misión (raza, clase, facción, no hecha…)?
-function I.CanDo(q)
+-- me y profs se pueden pasar para no leerlos otra vez (I.Me() y las profesiones).
+function I.CanDo(q, me, profs)
     local db = ns.Quests.DB()
-    return db ~= nil and Available(db, q, Me(), ns.Bags.Professions()) or false
+    return db ~= nil and Available(db, q, me or Me(), profs or ns.Bags.Professions()) or false
+end
+
+I.Me = Me
+
+-- Misiones que se abren al hacer q (de la base de datos; vacía hasta que
+-- termina el recorrido).
+function I.FollowersOf(q)
+    return followers[q]
 end
 
 local function QuestInfo(db, q, me)
@@ -489,6 +517,9 @@ local function Upgrade(itemID)
         return gain, currentSlot, current, newScore
     end
 end
+
+I.Upgrade = Upgrade
+I.UsefulBag = UsefulBag
 
 ---------------------------------------------------------------------------
 -- Las tres listas

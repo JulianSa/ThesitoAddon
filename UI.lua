@@ -65,7 +65,7 @@ local OPTIONS = {
     { key = "tab:bolsas", label = "Bolsas",
       tip = "Qué vender, tirar, desencantar o guardar, y por qué." },
     { key = "tab:misiones", label = "Misiones",
-      tip = "Tus misiones: qué hacer, dónde, a quién entregarlas y rumbo en el mapa." },
+      tip = "Tus misiones: qué hacer, dónde, a quién entregarlas, rumbo en el mapa y cuáles puedes abandonar." },
     { key = "tab:importante", label = "Importante",
       tip = "Misiones que dan bolsas grandes, misiones de tu clase y mejoras de equipo." },
     { section = "Bolsas" },
@@ -84,6 +84,9 @@ local OPTIONS = {
       tip = "Qué talento poner y qué hechizos nuevos tiene el instructor." },
     { key = "glow", label = "Brillo del siguiente talento en la ventana de talentos",
       after = function() ns.Talents.UpdateGlow() end },
+    { key = "questAdvice", label = "Consejo al ver una misión nueva",
+      tip = "Al hablar con quien da una misión, un recuadro junto a la ventana de la misión dice si merece la pena cogerla y, si tu registro está casi lleno, cuáles puedes abandonar.",
+      after = function() if ns.Advice then ns.Advice.HideOffer() end end },
     { key = "walkPaths", label = "Rumbo a pie por los caminos (con SendaFH)",
       tip = "Si tienes SendaFH con su navegación, la línea del mapa, la del minimapa y la flecha van por los caminos y los pasos, sin subir montañas. Sin SendaFH, o apagado, van en línea recta.",
       after = function() if ns.Nav and ns.Nav.Replan then ns.Nav.Replan() end end },
@@ -803,6 +806,14 @@ local function ShowQuestDetail(questID)
     setup(questButtons.objective, d.objective, "objetivo")
     setup(questButtons.turnIn, d.turnIn, "entrega")
     if ns.Nav.Target() then questButtons.clear:Enable() else questButtons.clear:Disable() end
+    -- Abandonar: solo si la tienes en el registro.
+    local abandon = questButtons.abandon
+    if ns.Advice and ns.Quests.InLog(questID) then
+        abandon:Enable()
+        abandon:SetScript("OnClick", function() ns.Advice.AskAbandon(questID) end)
+    else
+        abandon:Disable()
+    end
 end
 
 local function FillQuests()
@@ -816,10 +827,33 @@ local function FillQuests()
 
     local list, count, complete = ns.Quests.List()
     local nav = ns.Nav.Target()
+
+    -- ¿Merece la pena cada una? (QuestAdvice.lua)
+    local verdicts, drop, thinking = {}, 0, 0
+    if ns.Advice then
+        for _, q in ipairs(list) do
+            if q.questID then
+                local ok, v = pcall(ns.Advice.Judge, q.questID, { inLog = true, level = q.level, complete = q.complete })
+                if ok and v then
+                    verdicts[q.questID] = v
+                    if v.kind == "abandonar" then drop = drop + 1 elseif v.kind == "espera" then thinking = thinking + 1 end
+                end
+            end
+        end
+    end
+
     local lines = {
-        ("|cffffd200Tienes %d misiones|r (%d listas para entregar)."):format(count, complete),
-        "Haz clic en una para ver qué hacer, dónde hacerla y dónde entregarla.",
+        ns.Advice and ("|cffffd200Tienes %d de %d misiones|r (%d listas para entregar)."):format(count, ns.Advice.MaxQuests(), complete)
+            or ("|cffffd200Tienes %d misiones|r (%d listas para entregar)."):format(count, complete),
     }
+    if drop > 0 then
+        lines[#lines + 1] = ("|cffff5050Puedes abandonar %d|r: no te aportan nada (pone «abandonar» a la derecha; pasa el ratón para ver por qué)."):format(drop)
+    elseif thinking > 0 then
+        lines[#lines + 1] = "|cff9d9d9dMirando cuáles merece la pena mantener…|r"
+    elseif ns.Advice and count > 0 then
+        lines[#lines + 1] = "|cff9d9d9dNinguna para abandonar: todas te aportan algo.|r"
+    end
+    lines[#lines + 1] = "Haz clic en una para ver qué hacer, dónde, dónde entregarla y si merece la pena."
     if nav then lines[#lines + 1] = "|cffc080ffRumbo a:|r " .. nav.title end
     header:SetText(table.concat(lines, "\n"))
 
@@ -837,13 +871,18 @@ local function FillQuests()
             elseif q.total > 0 then
                 right = ("%d/%d"):format(q.done, q.total)
             end
+            local v = verdicts[q.questID]
+            local tag = v and ns.Advice.Tag(v) or ""
+            if tag ~= "" then right = tag .. "  " .. right end
             if nav and nav.questID == q.questID then right = "|cffc080ff» rumbo|r  " .. right end
             local questID = q.questID
+            local bg = (q.complete and { 0.25, 1, 0.25, 0.10 }) or (v and v.kind == "abandonar" and { 1, 0.25, 0.25, 0.08 }) or nil
             SetRow(i, {
                 level = ns.Quests.LevelText(q.questID, q.level),
-                name = q.title or "?", right = right,
-                bg = q.complete and { 0.25, 1, 0.25, 0.10 } or nil,
-                tipTitle = q.title, tip = QuestTypeTip(questID) .. "Clic para ver qué hacer y dónde.\n" .. COLOR_HELP,
+                name = q.title or "?", right = right, bg = bg,
+                tipTitle = q.title,
+                tip = QuestTypeTip(questID) .. (v and (ns.Advice.Tip(v) .. "\n\n") or "")
+                    .. "Clic para ver qué hacer y dónde" .. (v and v.kind == "abandonar" and ", y abandonarla." or ".") .. "\n" .. COLOR_HELP,
                 onClick = function()
                     selected.misiones = questID
                     UI.Refresh()
@@ -1180,6 +1219,22 @@ local function Create()
     QuestButton("objective", "Al objetivo", 104, 196)
     QuestButton("turnIn", "A la entrega", 104, 304)
     QuestButton("clear", "Quitar", 70, 412, function() ns.Nav.Clear() end)
+    -- Abandonar (abajo a la izquierda, lejos de los demás para no pulsarlo sin querer).
+    local abandon = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    abandon:SetSize(100, 22)
+    abandon:SetPoint("BOTTOMLEFT", 14, 9)
+    abandon:SetText("Abandonar")
+    if abandon.SetMotionScriptsWhileDisabled then abandon:SetMotionScriptsWhileDisabled(true) end
+    abandon:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Abandonar la misión")
+        GameTooltip:AddLine(self:IsEnabled() and "Te pregunta antes. Después borra de tus bolsas los objetos que solo son de esta misión y comprueba que no queda ninguno (los que sirven para otras cosas, como el lino, no los toca)."
+            or "Solo se pueden abandonar las misiones de tu registro.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    abandon:SetScript("OnLeave", GameTooltip_Hide)
+    abandon:Hide()
+    questButtons.abandon = abandon
 
     -- Texto del detalle (y de los créditos), con barra de desplazamiento.
     detailScroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
@@ -1392,7 +1447,7 @@ local CREDITS = {
     "Hecho por Thesito para jugar a World of Warcraft: Forever, con ayuda de Claude (Anthropic).",
     "",
     "|cffffd200Datos que usa mientras juegas (no se copian: se le piden a estos addons)|r",
-    "• |cffffffffQuestie / QuestieDB|r (licencia GPLv3): misiones, PNJ, objetos, zonas y maestros de vuelo.",
+    "• |cffffffffQuestie / QuestieDB|r (licencia GPLv3): misiones, PNJ, objetos, zonas, maestros de vuelo y la experiencia de cada misión.",
     "• |cffffffffSkillUpForever|r (GPLv3): recetas de Sastrería, materiales y de dónde salen las recetas.",
     "• |cffffffffTomTom|r y su librería |cffffffffHereBeDragons|r: la flecha y las posiciones para las líneas del mapa.",
     "",

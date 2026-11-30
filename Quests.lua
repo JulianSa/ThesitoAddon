@@ -350,6 +350,12 @@ function Q.Detail(questID)
     if preferZone then add("|cff9d9d9d" .. Q.ZoneName(preferZone) .. "|r") end
     add("")
 
+    -- ¿Merece la pena? (QuestAdvice.lua)
+    if ns.Advice then
+        local ok, advice = pcall(ns.Advice.DetailLines, questID, level)
+        for _, line in ipairs(ok and advice or {}) do add(line) end
+    end
+
     -- Si tiene rumbo puesto: cómo llegar.
     local route = ns.Nav and ns.Nav.RouteLines(questID)
     if route then
