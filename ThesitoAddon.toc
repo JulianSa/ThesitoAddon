@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Thesito Addon
 ## Notes: Talentos, instructor, bolsas, misiones con rumbo y misiones importantes para tu personaje. /thesito
-## Version: 0.12.0
+## Version: 0.13.0
 ## SavedVariablesPerCharacter: ThesitoAddonDB
 ## IconTexture: Interface\Icons\Spell_Shadow_Shadowform
 ## OptionalDeps: QuestieDB, SkillUpForever
@@ -15,6 +15,7 @@ Quests.lua
 Nav.lua
 Important.lua
 QuestAdvice.lua
+Nearby.lua
 Tailoring.lua
 UI.lua
 BagWindow.lua

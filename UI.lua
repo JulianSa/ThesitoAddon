@@ -84,6 +84,10 @@ local OPTIONS = {
       tip = "Qué talento poner y qué hechizos nuevos tiene el instructor." },
     { key = "glow", label = "Brillo del siguiente talento en la ventana de talentos",
       after = function() ns.Talents.UpdateGlow() end },
+    { key = "questNearby", label = "Aviso de tus misiones al entrar en una zona o al acercarte",
+      tip = "Al entrar en una zona sale un recuadro con lo que tienes en ella: misiones para entregar a alguien de ahí y misiones con objetivos ahí. También avisa al acercarte a quien recibe una misión completada o a un objetivo. Clic en una línea: rumbo hasta ahí. También con /thesito aqui.",
+      after = function() if ns.Nearby then ns.Nearby.Hide() end end },
+    { key = "questNearbySound", label = "Sonido con ese aviso" },
     { key = "questAdvice", label = "Consejo al ver una misión nueva",
       tip = "Al hablar con quien da una misión, un recuadro junto a la ventana de la misión dice si merece la pena cogerla y, si tu registro está casi lleno, cuáles puedes abandonar.",
       after = function() if ns.Advice then ns.Advice.HideOffer() end end },
@@ -847,13 +851,25 @@ local function FillQuests()
             or ("|cffffd200Tienes %d misiones|r (%d listas para entregar)."):format(count, complete),
     }
     if drop > 0 then
-        lines[#lines + 1] = ("|cffff5050Puedes abandonar %d|r: no te aportan nada (pone «abandonar» a la derecha; pasa el ratón para ver por qué)."):format(drop)
+        lines[#lines + 1] = ("|cffff5050Puedes abandonar %d|r que no te aportan nada (pasa el ratón para ver por qué)."):format(drop)
     elseif thinking > 0 then
         lines[#lines + 1] = "|cff9d9d9dMirando cuáles merece la pena mantener…|r"
     elseif ns.Advice and count > 0 then
         lines[#lines + 1] = "|cff9d9d9dNinguna para abandonar: todas te aportan algo.|r"
     end
-    lines[#lines + 1] = "Haz clic en una para ver qué hacer, dónde, dónde entregarla y si merece la pena."
+    -- Lo que tienes en la zona en la que estás (Nearby.lua).
+    local here = {}
+    if ns.Nearby then
+        local ok, set, turnIn, todo, zoneName = pcall(ns.Nearby.Here)
+        if ok and zoneName and (turnIn > 0 or todo > 0) then
+            here = set
+            local parts = {}
+            if turnIn > 0 then parts[#parts + 1] = ("%d para entregar"):format(turnIn) end
+            if todo > 0 then parts[#parts + 1] = ("%d por hacer"):format(todo) end
+            lines[#lines + 1] = ("|cff80c0ffAquí (%s):|r %s."):format(zoneName, table.concat(parts, " y "))
+        end
+    end
+    lines[#lines + 1] = "Haz clic en una para ver qué hacer, dónde y si merece la pena."
     if nav then lines[#lines + 1] = "|cffc080ffRumbo a:|r " .. nav.title end
     header:SetText(table.concat(lines, "\n"))
 
@@ -874,6 +890,7 @@ local function FillQuests()
             local v = verdicts[q.questID]
             local tag = v and ns.Advice.Tag(v) or ""
             if tag ~= "" then right = tag .. "  " .. right end
+            if here[q.questID] then right = "|cff80c0ffaquí|r  " .. right end
             if nav and nav.questID == q.questID then right = "|cffc080ff» rumbo|r  " .. right end
             local questID = q.questID
             local bg = (q.complete and { 0.25, 1, 0.25, 0.10 }) or (v and v.kind == "abandonar" and { 1, 0.25, 0.25, 0.08 }) or nil

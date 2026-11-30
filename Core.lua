@@ -182,6 +182,12 @@ SlashCmdList.THESITOADDON = function(msg)
         ns.Nav.Clear()
     elseif msg == "mapa" then
         ns.Print("ruta en el mapa: " .. ns.Nav.MapReport())
+    elseif msg == "aqui" or msg == "aquí" then
+        ns.Nearby.ZoneCheck(true)
+    elseif msg == "centrar aviso" then
+        ns.db.toastPos = nil
+        ns.Nearby.Hide()
+        ns.Print("el aviso de misiones volverá a salir arriba, en el centro.")
     elseif msg == "ordenar" then
         ns.Bags.Sort()
     elseif msg == "liberar" then
@@ -237,6 +243,10 @@ function ns.Debug()
     Out(("instructor: %d hechizos guardados."):format(count))
     if ns.db.trainerRaw then Out("primer hechizo leído (crudo): " .. ns.db.trainerRaw) end
     if ns.Nav and ns.Nav.MapReport then Out("ruta en el mapa: " .. ns.Nav.MapReport()) end
+    if ns.Nearby and ns.Nearby.DebugLine then
+        local ok, line = pcall(ns.Nearby.DebugLine)
+        Out("misiones aquí: " .. (ok and line or ("error " .. tostring(line))))
+    end
     local adviceLines
     if ns.Advice and ns.Advice.DebugLines then
         local ok, lines, summary = pcall(ns.Advice.DebugLines)
