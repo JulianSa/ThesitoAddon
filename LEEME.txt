@@ -11,6 +11,10 @@ Una ventana con lo que necesitas mientras subes de nivel:
   objetos de misión de tus bolsas y comprueba que no queda ninguno. Al ver una
   misión nueva te dice si merece la pena cogerla. Al entrar en una zona, o al
   acercarte, te avisa de las misiones que tienes ahí por hacer o por entregar.
+- Pesca: al ponerte la caña, un panel con tu habilidad, el cebo y lo que
+  pescas; una sola tecla para lanzar y recoger (Opciones > Atajos > Thesito
+  Addon > Pescar: lanzar y recoger). No pesca solo: todo va con tus teclas.
+  Guía de dónde pescar según tu habilidad: /thesito pesca
 - Importante: bolsas grandes, premios especiales (Saco de dormir acogedor,
   tu primera montura del nivel 40, llaves de mazmorras...), misiones de tu clase y
   recompensas que mejoran tu equipo; si eres Sastre, también las bolsas que
@@ -66,6 +70,7 @@ COMANDOS
 /thesito talentos        (también: instructor, bolsas, misiones, importante, creditos)
 /thesito quitar          quitar el rumbo del mapa
 /thesito mapa            por qué no se ve la ruta en el mapa grande (si pasa)
+/thesito pesca           guía de dónde pescar según tu habilidad
 /thesito aqui            qué misiones tienes en esta zona (por hacer o entregar)
 /thesito centrar aviso   volver a poner ese aviso arriba, en el centro
 /thesito centrar         volver a poner la ventana en el centro

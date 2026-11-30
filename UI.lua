@@ -88,6 +88,12 @@ local OPTIONS = {
       tip = "Al entrar en una zona sale un recuadro con lo que tienes en ella: misiones para entregar a alguien de ahí y misiones con objetivos ahí. También avisa al acercarte a quien recibe una misión completada o a un objetivo. Clic en una línea: rumbo hasta ahí. También con /thesito aqui.",
       after = function() if ns.Nearby then ns.Nearby.Hide() end end },
     { key = "questNearbySound", label = "Sonido con ese aviso" },
+    { key = "fishing", label = "Modo pesca al ponerte la caña",
+      tip = "Al equiparte la caña sale el panel de pesca y la tecla «Pescar: lanzar y recoger» (Opciones > Atajos > Thesito Addon) lanza y, cuando pica, recoge. También activa el despojo automático. Al quitarte la caña, todo vuelve a como estaba. Guía: /thesito pesca.",
+      after = function() if ns.Fishing then ns.Fishing.Update() end end },
+    { key = "fishingSound", label = "Al pescar, subir los efectos y bajar la música",
+      tip = "Para oír bien el chapoteo del corcho, también con el juego en segundo plano. Al quitarte la caña vuelve a como estaba.",
+      after = function() if ns.Fishing then ns.Fishing.Update() end end },
     { key = "questAdvice", label = "Consejo al ver una misión nueva",
       tip = "Al hablar con quien da una misión, un recuadro junto a la ventana de la misión dice si merece la pena cogerla y, si tu registro está casi lleno, cuáles puedes abandonar.",
       after = function() if ns.Advice then ns.Advice.HideOffer() end end },
@@ -1476,7 +1482,7 @@ local CREDITS = {
     "• El código de |cffffffffSendaFH|r, |cffffffffLFGForever|r, |cffffffffBind on Forever Guide|r y |cffffffffSkillUpForever|r, para saber cómo leer los talentos, el instructor y las profesiones de Forever. No se ha copiado su código.",
     "• El código de |cffffffffBagnon|r (Jaliborc y Tuller), para saber cómo sustituir la ventana de bolsas del juego. No se ha copiado su código.",
     "• |cffffffffWarcraft Wiki|r (warcraft.wiki.gg): documentación de la API del juego y de los libros de biblioteca.",
-    "• |cffffffffWarcraft Tavern|r: guía de los libros de biblioteca de Forever.",
+    "• |cffffffffWarcraft Tavern|r: guía de los libros de biblioteca de Forever y guía de pesca de Forever (zonas, rangos e instructores de la guía de pesca).",
     "",
     "|cffffd200Criterio propio|r",
     "• Los consejos del instructor (esencial, útil, saltar), el valor de cada estadística para las mejoras de equipo y las posiciones de zepelines y barcos son criterio propio: puedes cambiarlos en Data.lua y Nav.lua.",
@@ -1494,6 +1500,22 @@ local function FillCredits()
     detailScroll:SetPoint("TOPLEFT", 12, HEADER_Y)
     detailScroll:SetPoint("BOTTOMRIGHT", -32, FOOTER_H + 6)
     detailText:SetText(table.concat(CREDITS, "\n"))
+    detailChild:SetHeight(detailText:GetStringHeight() + 20)
+    return 0
+end
+
+-- Guía de pesca (/thesito pesca o el botón del panel de pesca).
+local function FillFishing()
+    nextBox:Hide()
+    showKnown:Hide()
+    header:Hide()
+    scrollFrame:Hide()
+    detailScroll:Show()
+    detailScroll:ClearAllPoints()
+    detailScroll:SetPoint("TOPLEFT", 12, HEADER_Y)
+    detailScroll:SetPoint("BOTTOMRIGHT", -32, FOOTER_H + 6)
+    local ok, lines = pcall(ns.Fishing.GuideLines)
+    detailText:SetText(ok and table.concat(lines, "\n") or ("No he podido preparar la guía: " .. tostring(lines)))
     detailChild:SetHeight(detailText:GetStringHeight() + 20)
     return 0
 end
@@ -1563,6 +1585,8 @@ function UI.Refresh()
         n = FillImportant()
     elseif tab == "creditos" then
         n = FillCredits()
+    elseif tab == "pesca" then
+        n = FillFishing()
     elseif tab == "opciones" then
         n = FillOptions()
     else

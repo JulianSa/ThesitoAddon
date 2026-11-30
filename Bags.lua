@@ -176,6 +176,30 @@ end
 
 B.Professions = MyProfessions
 
+-- Nivel, tope y extra (por ejemplo, el cebo en Pesca) de una profesión, o
+-- nada si no la tienes.
+function B.ProfessionRank(wanted)
+    if GetProfessions and GetProfessionInfo then
+        local list = { n = select("#", GetProfessions()), GetProfessions() }
+        for i = 1, list.n do
+            local index = list[i]
+            if index then
+                local name, icon, rank, maxRank, _, _, reported, modifier = GetProfessionInfo(index)
+                if ProfessionSkillLine(name, icon, reported) == wanted then return rank, maxRank, modifier or 0 end
+            end
+        end
+    end
+    -- Clásico: la lista de habilidades del personaje.
+    local spell = PROFESSION_SPELL[wanted]
+    local wantedName = spell and ns.SpellName(spell)
+    if wantedName and GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() or 0 do
+            local name, isHeader, _, rank, _, modifier, maxRank = GetSkillLineInfo(i)
+            if not isHeader and name == wantedName then return rank, maxRank, modifier or 0 end
+        end
+    end
+end
+
 -- Para /thesito debug: cómo ha reconocido cada profesión.
 function B.ProfessionReport()
     local parts = {}

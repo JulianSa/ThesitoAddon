@@ -182,6 +182,8 @@ SlashCmdList.THESITOADDON = function(msg)
         ns.Nav.Clear()
     elseif msg == "mapa" then
         ns.Print("ruta en el mapa: " .. ns.Nav.MapReport())
+    elseif msg == "pesca" or msg == "pescar" then
+        ns.UI.Open("pesca")
     elseif msg == "aqui" or msg == "aquí" then
         ns.Nearby.ZoneCheck(true)
     elseif msg == "centrar aviso" then
@@ -243,6 +245,10 @@ function ns.Debug()
     Out(("instructor: %d hechizos guardados."):format(count))
     if ns.db.trainerRaw then Out("primer hechizo leído (crudo): " .. ns.db.trainerRaw) end
     if ns.Nav and ns.Nav.MapReport then Out("ruta en el mapa: " .. ns.Nav.MapReport()) end
+    if ns.Fishing and ns.Fishing.DebugLine then
+        local ok, line = pcall(ns.Fishing.DebugLine)
+        Out("pesca: " .. (ok and line or ("error " .. tostring(line))))
+    end
     if ns.Nearby and ns.Nearby.DebugLine then
         local ok, line = pcall(ns.Nearby.DebugLine)
         Out("misiones aquí: " .. (ok and line or ("error " .. tostring(line))))

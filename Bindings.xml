@@ -2,4 +2,8 @@
     <Binding name="THESITOADDON_TOGGLE" header="THESITOADDON" category="ADDONS">
         ThesitoAddon_Toggle()
     </Binding>
+    <Binding name="CLICK ThesitoFishButton:LeftButton" category="ADDONS">
+    </Binding>
+    <Binding name="CLICK ThesitoLureButton:LeftButton" category="ADDONS">
+    </Binding>
 </Bindings>
