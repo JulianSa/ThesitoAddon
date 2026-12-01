@@ -432,7 +432,10 @@ local function Create()
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStart", function(self)
+        -- Si las casillas del juego fueran protegidas, en combate no se mueve.
+        if not (protectedButtons and InCombatLockdown()) then self:StartMoving() end
+    end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         SavePosition()
@@ -532,11 +535,11 @@ local function Create()
     moneyText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     moneyText:SetPoint("BOTTOMRIGHT", -PAD - 2, 12)
 
-    -- Al cerrar la nuestra (X o Esc), cerramos también las del juego para que
-    -- la tecla B siga funcionando como siempre.
+    -- Al cerrar la nuestra con la X no se tocan las del juego (si el addon las
+    -- cerrara, el juego bloquearía después cosas como comprar casillas del
+    -- banco). La tecla B sigue abriendo y cerrando la nuestra: ver Sync.
     frame:SetScript("OnHide", function()
         search:ClearFocus()
-        if W.BlizzardBagsOpen() and CloseAllBags then CloseAllBags() end
     end)
     frame:SetScript("OnShow", function() Layout() end)
     ApplyPosition()
@@ -551,6 +554,10 @@ function W.Hide()
     if frame and frame:IsShown() then frame:Hide() end
 end
 
+function W.IsShown()
+    return frame ~= nil and frame:IsShown()
+end
+
 function W.ResetPosition()
     ns.db.bagWindowPos = nil
     if frame then ApplyPosition() end
@@ -561,8 +568,14 @@ end
 -- Las ventanas de bolsas del juego se siguen abriendo y cerrando como siempre,
 -- pero dentro de un marco diminuto y transparente (visible para el juego: si
 -- fuera un marco escondido, el juego dejaría de avisar cuando se abren). La
--- nuestra se muestra mientras alguna de ellas (de tus bolsas, no del banco)
--- esté abierta.
+-- nuestra se abre y se cierra cuando se abren o se cierran ellas.
+--
+-- Importante: Thesito nunca llama a las funciones del juego que abren o
+-- cierran bolsas (CloseAllBags, OpenAllBags, ToggleAllBags...). Si un addon
+-- las llama, el juego las marca como "tocadas por un addon" y, más tarde, al
+-- abrir el banco, bloquea comprar casillas con el aviso "ThesitoAddon se ha
+-- bloqueado de una acción disponible solo para la interfaz de Blizzard".
+-- Solo miramos (hooksecurefunc y HookScript, que no ensucian nada).
 ---------------------------------------------------------------------------
 
 local tinyParent
@@ -593,9 +606,31 @@ function W.BlizzardBagsOpen()
     return false
 end
 
+-- Qué hacer con la nuestra:
+-- - Cuando las del juego se abren o se cierran (vendedor, banco, buzón...),
+--   la nuestra hace lo mismo.
+-- - Cuando pulsas la tecla B (o un icono de bolsa), la nuestra cambia: si
+--   estaba cerrada se abre y si estaba abierta se cierra. Así sigue yendo
+--   bien aunque la cerraras con la X y las del juego se quedaran abiertas
+--   por detrás.
+-- - Esc cierra las del juego y la nuestra.
+local intent   -- true (abrir) / false (cerrar) / nil (seguir a las del juego)
+local lastOpen = false
+
 local function Sync()
-    if not W.Enabled() then return end
-    if W.BlizzardBagsOpen() then W.Show() else W.Hide() end
+    local open = W.BlizzardBagsOpen()
+    if not W.Enabled() then
+        intent, lastOpen = nil, open
+        return
+    end
+    local want
+    if intent ~= nil then
+        want = intent
+    elseif open ~= lastOpen then
+        want = open
+    end
+    intent, lastOpen = nil, open
+    if want == true then W.Show() elseif want == false then W.Hide() end
 end
 
 -- Al abrir todas las bolsas el juego abre una tras otra: esperamos a que
@@ -608,6 +643,29 @@ local function SyncSoon()
         syncPending = false
         Sync()
     end)
+end
+
+-- Tecla B o icono de bolsa: la nuestra cambia. La ventana todavía no ha
+-- cambiado (eso pasa en Sync, un instante después), así que aquí se ve cómo
+-- estaba antes de pulsar.
+local function OnToggle()
+    intent = not (frame and frame:IsShown())
+    SyncSoon()
+end
+
+-- El juego abre todas las bolsas (vendedor, banco, buzón...): la nuestra se
+-- abre aunque las del juego ya estuvieran abiertas por detrás.
+local function OnOpenAll()
+    intent = true
+    SyncSoon()
+end
+
+-- CloseAllBags() sin ventana es "cerrar todo" (Esc, una cinemática...). Con
+-- ventana (al irte del vendedor) solo se cierran si las abrió esa ventana: lo
+-- vemos en Sync, porque se cierran las del juego.
+local function OnCloseAll(owner)
+    if owner == nil then intent = false end
+    SyncSoon()
 end
 
 local function Adopt(f)
@@ -623,7 +681,8 @@ function W.SetEnabled(on)
     ns.db.ownBags = on and true or false
     for _, f in ipairs(BlizzardFrames()) do Adopt(f) end
     if on then
-        Sync()
+        lastOpen = W.BlizzardBagsOpen()
+        if lastOpen then W.Show() end
         local other = OtherBagAddon()
         if other then
             ns.Print(("tienes %s activado y la ventana de bolsas de Thesito a la vez: desactiva %s en AddOns para que no se pisen."):format(other, other))
@@ -634,8 +693,13 @@ function W.SetEnabled(on)
     ns.RequestRefresh()
 end
 
+-- /thesito mochila: abre o cierra la nuestra, sin tocar las del juego.
 function W.Toggle()
-    if ToggleAllBags then ToggleAllBags() end
+    if not W.Enabled() then
+        ns.Print("la ventana de bolsas de Thesito está apagada: abre las bolsas con la tecla B.")
+        return
+    end
+    if frame and frame:IsShown() then W.Hide() else W.Show() end
 end
 
 ns.On("PLAYER_LOGIN", function()
@@ -646,11 +710,6 @@ ns.On("PLAYER_LOGIN", function()
     tinyParent:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
     tinyParent:SetScale(0.001)
     tinyParent:SetAlpha(0)
-    -- Con la nuestra activa, el juego usa una sola ventana para todas tus
-    -- bolsas (como viene por defecto; Bagnon la cambia a una por bolsa).
-    if W.Enabled() and C_CVar and C_CVar.GetCVar and C_CVar.GetCVar("combinedBags") == "0" then
-        pcall(C_CVar.SetCVar, "combinedBags", "1")
-    end
     for _, f in ipairs(BlizzardFrames()) do
         originalParent[f] = f:GetParent()
         Adopt(f) -- ahora, con todo cerrado, para no provocar avisos al abrir
@@ -660,12 +719,16 @@ ns.On("PLAYER_LOGIN", function()
         end)
         f:HookScript("OnHide", SyncSoon)
     end
-    -- Por si algún camino no avisa: también al usar las funciones de abrir y
-    -- cerrar bolsas del juego (tecla B, iconos de la barra de bolsas...).
-    for _, fn in ipairs({ "ToggleAllBags", "OpenAllBags", "CloseAllBags", "ToggleBackpack", "OpenBackpack",
-        "CloseBackpack", "ToggleBag", "OpenBag", "CloseBag" }) do
-        if type(_G[fn]) == "function" then hooksecurefunc(fn, SyncSoon) end
+    lastOpen = W.BlizzardBagsOpen()
+    -- Solo miramos cuándo usa el juego sus funciones de bolsas (tecla B,
+    -- iconos de la barra de bolsas, vendedor...); nunca las llamamos.
+    local function Watch(fn, handler)
+        if type(_G[fn]) == "function" then hooksecurefunc(fn, handler) end
     end
+    for _, fn in ipairs({ "ToggleAllBags", "ToggleBackpack", "ToggleBag" }) do Watch(fn, OnToggle) end
+    Watch("OpenAllBags", OnOpenAll)
+    Watch("CloseAllBags", OnCloseAll)
+    for _, fn in ipairs({ "OpenBackpack", "CloseBackpack", "OpenBag", "CloseBag" }) do Watch(fn, SyncSoon) end
     if ns.db.ownBags == nil then
         local other = OtherBagAddon()
         if other then

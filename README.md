@@ -61,7 +61,7 @@ Sin ellos el addon funciona, pero esas partes avisan de que faltan.
 | `/thesito talentos` · `instructor` · `bolsas` · `misiones` · `importante` · `creditos` | Abre esa pestaña |
 | `/thesito opciones` | Abre las opciones |
 | `/thesito quien` | Quién más tiene Thesito en tu hermandad, tu grupo o tus amigos, y con qué versión |
-| `/thesito mochila` | Abre o cierra las bolsas (igual que la tecla B) |
+| `/thesito mochila` | Abre o cierra la ventana de bolsas de Thesito |
 | `/thesito centrar bolsas` | Vuelve a poner la ventana de bolsas en su sitio |
 | `/thesito ordenar` | Ordena las bolsas por grupos |
 | `/thesito liberar` | Borra o vende lo que menos vale de «Para vender o tirar» (pregunta antes) |

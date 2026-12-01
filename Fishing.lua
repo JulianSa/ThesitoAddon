@@ -260,10 +260,14 @@ local function Panel()
     panel:SetMovable(true)
     panel:EnableMouse(true)
     panel:RegisterForDrag("LeftButton")
-    panel:SetScript("OnDragStart", panel.StartMoving)
+    -- Lleva un botón protegido (el del cebo): en combate el juego no deja
+    -- moverlo y daría el aviso de acción bloqueada.
+    panel:SetScript("OnDragStart", function(self)
+        if not InCombatLockdown() then self:StartMoving() end
+    end)
     panel:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        SavePanel()
+        if not InCombatLockdown() then SavePanel() end
     end)
     if panel.SetBackdrop then
         panel:SetBackdrop({

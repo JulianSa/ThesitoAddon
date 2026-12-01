@@ -920,18 +920,6 @@ local function DoFreeSlot(c)
     ns.Print(("borrado: %s."):format(c.link or "?"))
 end
 
-StaticPopupDialogs.THESITO_FREE_SLOT = {
-    text = "%s",
-    button1 = YES or "Sí",
-    button2 = NO or "No",
-    OnAccept = function(_, data) if data then DoFreeSlot(data) end end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    showAlert = true,
-    preferredIndex = 3,
-}
-
 -- Qué haría el botón ahora mismo (para su ayuda).
 function B.FreeSlotText(c)
     if not c then return "No hay nada en «Para vender o tirar»." end
@@ -960,7 +948,7 @@ function B.FreeSlot()
         text = ("¿Borrar %s?\n\nEn el vendedor vale %s. %s\n\nNo se puede deshacer."):format(what,
             c.value > 0 and ns.Money(c.value) or "nada", c.note or "")
     end
-    StaticPopup_Show("THESITO_FREE_SLOT", text, nil, c)
+    ns.Confirm(text, YES or "Sí", NO or "No", DoFreeSlot, c)
 end
 
 -- Para /thesito debug: lo que dice el juego de cada profesión y de cada
@@ -1122,13 +1110,6 @@ local function BagnonInventory()
             if type(frame) == "table" and frame[0] then return frame end
         end
     end
-end
-
-local function BagsShown()
-    local bagnon = BagnonInventory()
-    if bagnon then return bagnon:IsShown() end
-    local combined, backpack = _G.ContainerFrameCombinedBags, _G.ContainerFrame1
-    return (combined and combined:IsShown()) or (backpack and backpack:IsShown()) or false
 end
 
 -- Casillas de la ventana abierta según su posición en pantalla (de arriba
@@ -1428,9 +1409,12 @@ function B.Sort()
         ns.RequestRefresh()
         SortStep()
     end
-    -- Con las bolsas abiertas se ven las filas (y cómo se ordena).
-    if not BagsShown() and OpenAllBags then
-        OpenAllBags()
+    -- Con las bolsas abiertas se ven las filas (y cómo se ordena). Solo se
+    -- abre la ventana de Thesito: las del juego no se abren desde el addon
+    -- (el juego bloquearía después cosas como comprar casillas del banco).
+    local own = ns.BagWindow and ns.BagWindow.Enabled()
+    if own and not ns.BagWindow.IsShown() then
+        ns.BagWindow.Show()
         C_Timer.After(0.3, Begin)
     else
         Begin()

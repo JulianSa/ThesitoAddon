@@ -611,9 +611,8 @@ Verify = function(data)
             ns.Print(("no he podido borrar %s. Bórralo a mano: arrástralo fuera de la bolsa."):format(ItemsText(left)))
             return
         end
-        StaticPopup_Show("THESITO_DELETE_LEFT",
-            ("Aún quedan en tus bolsas objetos de «%s»:\n%s\n\n¿Los borro? No se puede deshacer."):format(data.title, ItemsText(left)),
-            nil, data)
+        ns.Confirm(("Aún quedan en tus bolsas objetos de «%s»:\n%s\n\n¿Los borro? No se puede deshacer."):format(data.title, ItemsText(left)),
+            "Borrar", NO or "No", DeleteAndCheck, data)
         return
     end
     if #data.deleted > 0 then
@@ -640,30 +639,6 @@ local function DoAbandon(data)
     end
     DeleteAndCheck(data)
 end
-
-StaticPopupDialogs.THESITO_ABANDON = {
-    text = "%s",
-    button1 = "Abandonar",
-    button2 = CANCEL or "Cancelar",
-    OnAccept = function(_, data) if data then DoAbandon(data) end end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    showAlert = true,
-    preferredIndex = 3,
-}
-
-StaticPopupDialogs.THESITO_DELETE_LEFT = {
-    text = "%s",
-    button1 = "Borrar",
-    button2 = NO or "No",
-    OnAccept = function(_, data) if data then DeleteAndCheck(data) end end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    showAlert = true,
-    preferredIndex = 3,
-}
 
 -- Pregunta antes de abandonar q, diciendo qué objetos se borrarán.
 function A.AskAbandon(q)
@@ -707,7 +682,7 @@ function A.AskAbandon(q)
     end
     t[#t + 1] = ""
     t[#t + 1] = "No se puede deshacer."
-    StaticPopup_Show("THESITO_ABANDON", table.concat(t, "\n"), nil,
+    ns.Confirm(table.concat(t, "\n"), "Abandonar", CANCEL or "Cancelar", DoAbandon,
         { questID = q, title = title, ids = found.ids, deleted = {}, round = 0 })
 end
 
