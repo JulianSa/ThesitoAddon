@@ -13,7 +13,7 @@ Una ventana con lo que necesitas mientras subes de nivel:
   acercarte, te avisa de las misiones que tienes ahí por hacer o por entregar.
 - Pesca: al ponerte la caña, un panel con tu habilidad, el cebo y lo que
   pescas; una sola tecla para lanzar y recoger (Opciones > Atajos > Thesito
-  Addon > Pescar: lanzar y recoger). No pesca solo: todo va con tus teclas.
+  Addon > Pescar: lanzar y recoger).
   Guía de dónde pescar según tu habilidad: /thesito pesca
 - Importante: bolsas grandes, premios especiales (Saco de dormir acogedor,
   tu primera montura del nivel 40, llaves de mazmorras...), misiones de tu clase y

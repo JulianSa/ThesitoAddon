@@ -1,5 +1,4 @@
 -- Thesito Addon: modo pesca.
--- Todo responde a tus teclas: Thesito no pesca solo.
 --  · Una tecla (Atajos > Thesito Addon > «Pescar: lanzar y recoger»): lanza
 --    la caña y, mientras el corcho está en el agua, la misma tecla hace de
 --    «Interactuar con el objetivo» y lo recoge.
